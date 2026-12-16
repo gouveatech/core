@@ -1,0 +1,9 @@
+/vendor/
+/examples/integration/vendor/
+/.phpunit.cache/
+/.phpunit.result.cache
+/coverage/
+*.log
+.env
+.env.*
+!.env.example

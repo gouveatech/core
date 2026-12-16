@@ -1,0 +1,58 @@
+{
+  "name": "gouveatech/core",
+  "description": "The modular application kernel of the GouveaTech PHP Framework, providing dependency injection, configuration, service providers, module management and application lifecycle orchestration.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": ["framework", "kernel", "dependency-injection", "modular", "php"],
+  "homepage": "https://github.com/gouveatech/core",
+  "authors": [
+    {
+      "name": "Angelo Gouvea",
+      "homepage": "https://github.com/gouveatech"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/gouveatech/core/issues",
+    "source": "https://github.com/gouveatech/core",
+    "security": "https://github.com/gouveatech/core/security/policy"
+  },
+  "require": {
+    "php": ">=8.1 <8.6",
+    "psr/container": "^2.0"
+  },
+  "require-dev": {
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0"
+  },
+  "provide": {
+    "psr/container-implementation": "1.0.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "GouveaTech\\Core\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "GouveaTech\\Core\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "validate-metadata": "composer validate --strict",
+    "lint": "php scripts/lint.php",
+    "test": "phpunit --configuration phpunit.xml.dist",
+    "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+    "check": [
+      "@validate-metadata",
+      "@lint",
+      "@test",
+      "@analyse"
+    ]
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {}
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}

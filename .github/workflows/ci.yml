@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: PHP ${{ matrix.php }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+      - name: Validate package metadata
+        run: composer validate --strict
+      - name: Install development dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: PHP lint
+        run: composer lint
+      - name: Unit tests
+        run: composer test
+      - name: PHPStan maximum level
+        run: composer analyse
+      - name: Composer security audit
+        run: composer audit
+
+  integration:
+    name: Published package integration demo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: composer:v2
+      - name: Install the independent consumer
+        working-directory: examples/integration
+        run: composer install --no-interaction --prefer-dist
+      - name: Run the CLI application
+        working-directory: examples/integration
+        run: php bin/demo.php

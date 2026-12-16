@@ -1,0 +1,377 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "e595d3ce4c2ad24c7c66732290a772ae",
+    "packages": [
+        {
+            "name": "gouveatech/core",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../..",
+                "reference": "df63f9745122305a974723c6bd7de159a4bf7da2"
+            },
+            "require": {
+                "php": ">=8.1 <8.6",
+                "psr/container": "^2.0"
+            },
+            "provide": {
+                "psr/container-implementation": "1.0.0"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\Core\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "GouveaTech\\Core\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "validate-metadata": [
+                    "composer validate --strict"
+                ],
+                "lint": [
+                    "php scripts/lint.php"
+                ],
+                "test": [
+                    "phpunit --configuration phpunit.xml.dist"
+                ],
+                "analyse": [
+                    "phpstan analyse --no-progress --memory-limit=1G"
+                ],
+                "check": [
+                    "@validate-metadata",
+                    "@lint",
+                    "@test",
+                    "@analyse"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvea",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "The modular application kernel of the GouveaTech PHP Framework, providing dependency injection, configuration, service providers, module management and application lifecycle orchestration.",
+            "homepage": "https://github.com/gouveatech/core",
+            "keywords": [
+                "dependency-injection",
+                "framework",
+                "kernel",
+                "modular",
+                "php"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/core/issues",
+                "source": "https://github.com/gouveatech/core",
+                "security": "https://github.com/gouveatech/core/security/policy"
+            },
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "gouveatech/money",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/money.git",
+                "reference": "c8a08624bcd732204d12dc184dcdcf21e4b9fc47"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/money/zipball/c8a08624bcd732204d12dc184dcdcf21e4b9fc47",
+                "reference": "c8a08624bcd732204d12dc184dcdcf21e4b9fc47",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.1"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\Money\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvêa",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "A lightweight, precise and framework-agnostic PHP money library for immutable monetary values, currency-aware arithmetic, exact decimal calculations, configurable rounding, percentage operations and fair allocation. Designed to avoid floating-point errors with zero runtime package dependencies.",
+            "homepage": "https://github.com/gouveatech/money",
+            "keywords": [
+                "allocation",
+                "currency",
+                "decimal",
+                "exact-arithmetic",
+                "money",
+                "php",
+                "rounding"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/money/issues",
+                "security": "https://github.com/gouveatech/money/security/policy",
+                "source": "https://github.com/gouveatech/money"
+            },
+            "time": "2026-12-16T18:23:03+00:00"
+        },
+        {
+            "name": "gouveatech/multitenant",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/multitenant.git",
+                "reference": "d4116449e9e3654d64ba9c050632b157e91d66b4"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/multitenant/zipball/d4116449e9e3654d64ba9c050632b157e91d66b4",
+                "reference": "d4116449e9e3654d64ba9c050632b157e91d66b4",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.1"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\Multitenant\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvêa",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "A framework-agnostic PHP library for tenant resolution, context management and isolation in multi-tenant SaaS applications, with explicit tenant boundaries and zero runtime package dependencies.",
+            "homepage": "https://github.com/gouveatech/multitenant",
+            "keywords": [
+                "composer",
+                "framework-agnostic",
+                "isolation",
+                "multitenancy",
+                "php",
+                "saas",
+                "tenant"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/multitenant/issues",
+                "security": "https://github.com/gouveatech/multitenant/security/policy",
+                "source": "https://github.com/gouveatech/multitenant"
+            },
+            "time": "2026-12-16T20:46:56+00:00"
+        },
+        {
+            "name": "gouveatech/qrcode",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/qrcode.git",
+                "reference": "75b380c0165fb597cecc412d0a8610696e743106"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/qrcode/zipball/75b380c0165fb597cecc412d0a8610696e743106",
+                "reference": "75b380c0165fb597cecc412d0a8610696e743106",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.1"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0"
+            },
+            "suggest": {
+                "ext-zlib": "Smaller PNG files; without it PngRenderer writes uncompressed image data"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\QrCode\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvêa",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "A lightweight, framework-agnostic PHP QR Code generation library with configurable error correction, automatic version selection, SVG and PNG output, and zero runtime package dependencies.",
+            "homepage": "https://github.com/gouveatech/qrcode",
+            "keywords": [
+                "barcode",
+                "framework-agnostic",
+                "generator",
+                "png",
+                "qr",
+                "qr-code",
+                "qrcode",
+                "svg"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/qrcode/issues",
+                "security": "https://github.com/gouveatech/qrcode/security/policy",
+                "source": "https://github.com/gouveatech/qrcode"
+            },
+            "time": "2026-12-16T20:10:29+00:00"
+        },
+        {
+            "name": "gouveatech/validator",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/validator.git",
+                "reference": "6806cf0e695ccaf9e7f0d062f30e57b694b7751d"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/validator/zipball/6806cf0e695ccaf9e7f0d062f30e57b694b7751d",
+                "reference": "6806cf0e695ccaf9e7f0d062f30e57b694b7751d",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.1"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\Validator\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvêa",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "A lightweight, secure and framework-agnostic PHP validation library with composable rules, nested data validation, custom messages, reusable schemas and structured errors. Zero runtime dependencies.",
+            "homepage": "https://github.com/gouveatech/validator",
+            "keywords": [
+                "Forms",
+                "api",
+                "nested",
+                "php",
+                "rules",
+                "schema",
+                "validation",
+                "validator"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/validator/issues",
+                "security": "https://github.com/gouveatech/validator/security/policy",
+                "source": "https://github.com/gouveatech/validator"
+            },
+            "time": "2026-12-16T15:09:07+00:00"
+        },
+        {
+            "name": "psr/container",
+            "version": "2.0.2",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/php-fig/container.git",
+                "reference": "c71ecc56dfe541dbd90c5360474fbc405f8d5963"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/php-fig/container/zipball/c71ecc56dfe541dbd90c5360474fbc405f8d5963",
+                "reference": "c71ecc56dfe541dbd90c5360474fbc405f8d5963",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=7.4.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "2.0.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Psr\\Container\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "PHP-FIG",
+                    "homepage": "https://www.php-fig.org/"
+                }
+            ],
+            "description": "Common Container Interface (PHP FIG PSR-11)",
+            "homepage": "https://github.com/php-fig/container",
+            "keywords": [
+                "PSR-11",
+                "container",
+                "container-interface",
+                "container-interop",
+                "psr"
+            ],
+            "support": {
+                "issues": "https://github.com/php-fig/container/issues",
+                "source": "https://github.com/php-fig/container/tree/2.0.2"
+            },
+            "time": "2021-11-05T16:47:00+00:00"
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": {},
+    "prefer-stable": true,
+    "prefer-lowest": false,
+    "platform": {
+        "php": "^8.1"
+    },
+    "platform-dev": {},
+    "plugin-api-version": "2.9.0"
+}

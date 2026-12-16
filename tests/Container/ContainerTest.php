@@ -1,0 +1,339 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GouveaTech\Core\Tests\Container;
+
+use Fiber;
+use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+use Psr\Container\NotFoundExceptionInterface;
+use GouveaTech\Core\Container\Container;
+use GouveaTech\Core\Container\Definition;
+use GouveaTech\Core\Container\DisposableInterface;
+use GouveaTech\Core\Container\Lifetime;
+use GouveaTech\Core\Exception\AliasCycleException;
+use GouveaTech\Core\Exception\AmbiguousDependencyException;
+use GouveaTech\Core\Exception\CircularDependencyException;
+use GouveaTech\Core\Exception\ContainerFrozenException;
+use GouveaTech\Core\Exception\InvalidDefinitionException;
+use GouveaTech\Core\Exception\ScopeNotActiveException;
+use GouveaTech\Core\Exception\SensitiveDataSerializationException;
+use GouveaTech\Core\Exception\UnboundInterfaceException;
+use GouveaTech\Core\Exception\UnresolvableParameterException;
+use GouveaTech\Core\Lifecycle\WorkUnitType;
+
+interface ClockContract
+{
+    public function now(): int;
+}
+
+interface OtherContract
+{
+}
+
+final class OtherService implements OtherContract
+{
+}
+
+interface MissingContract
+{
+}
+
+final class FixedClock implements ClockContract
+{
+    public function now(): int
+    {
+        return 123;
+    }
+}
+
+final class ClockConsumer
+{
+    public function __construct(public readonly ClockContract $clock)
+    {
+    }
+}
+
+final class ScalarConsumer
+{
+    public function __construct(public readonly string $endpoint, public readonly int $timeout = 30)
+    {
+    }
+}
+
+final class RequiredScalarConsumer
+{
+    public function __construct(public readonly string $token)
+    {
+    }
+}
+
+final class MissingContractConsumer
+{
+    public function __construct(public readonly MissingContract $missing)
+    {
+    }
+}
+
+final class CycleFirst
+{
+    public function __construct(public readonly CycleSecond $second)
+    {
+    }
+}
+
+final class CycleSecond
+{
+    public function __construct(public readonly CycleFirst $first)
+    {
+    }
+}
+
+final class UnionConsumer
+{
+    public function __construct(public readonly ClockContract|OtherContract $service)
+    {
+    }
+}
+
+final class ScopedValue
+{
+}
+
+final class TestResource implements DisposableInterface
+{
+    public bool $closed = false;
+
+    public function close(): void
+    {
+        $this->closed = true;
+    }
+}
+
+final class ContainerTest extends TestCase
+{
+    public function testPsr11BindingAndNotFoundContract(): void
+    {
+        $container = new Container();
+        $container->bind(ClockContract::class, FixedClock::class, Lifetime::SINGLETON);
+
+        self::assertInstanceOf(ContainerInterface::class, $container);
+        self::assertTrue($container->has(ClockContract::class));
+        self::assertSame(123, $container->get(ClockContract::class)->now());
+        self::assertFalse($container->has('unregistered-input'));
+        self::assertFalse($container->has(\stdClass::class));
+        try {
+            $container->get('unregistered-input');
+            self::fail('Unknown IDs must throw a PSR-11 not-found exception.');
+        } catch (NotFoundExceptionInterface) {
+            self::assertTrue(true);
+        }
+    }
+
+    public function testFactoriesAliasesAndSingletonTransientLifetimes(): void
+    {
+        $container = new Container();
+        $count = 0;
+        $container->factory('transient', static function () use (&$count): object {
+            ++$count;
+            return new \stdClass();
+        });
+        $container->factory('singleton', static function () use (&$count): object {
+            ++$count;
+            return new \stdClass();
+        }, Lifetime::SINGLETON);
+        $container->alias('shared', 'singleton');
+
+        self::assertNotSame($container->get('transient'), $container->get('transient'));
+        self::assertSame($container->get('singleton'), $container->get('shared'));
+        self::assertSame(3, $count);
+        self::assertSame('singleton', $container->inspect()['shared']['target']);
+    }
+
+    public function testInstanceAndDefinitionInspectionDoNotExposeValues(): void
+    {
+        $container = new Container();
+        $container->bind(ScalarConsumer::class, parameters: ['endpoint' => 'https://example.test', 'timeout' => 60]);
+        $container->instance('secret', 'synthetic-secret-value');
+
+        self::assertSame('https://example.test', $container->get(ScalarConsumer::class)->endpoint);
+        self::assertSame(['endpoint', 'timeout'], $container->inspect()[ScalarConsumer::class]['parameter_names']);
+        self::assertStringNotContainsString('synthetic-secret-value', serialize($container->inspect()));
+        self::assertSame('synthetic-secret-value', $container->get('secret'));
+    }
+
+    public function testReplacementIsExplicitAndUnavailableAfterFreeze(): void
+    {
+        $container = new Container();
+        $container->factory('mutable', static fn (): string => 'first');
+        $container->replace(Definition::factory('mutable', static fn (): string => 'second', Lifetime::TRANSIENT));
+        self::assertSame('second', $container->get('mutable'));
+        $container->freeze();
+        $this->expectException(ContainerFrozenException::class);
+        $container->replace(Definition::factory('mutable', static fn (): string => 'third', Lifetime::TRANSIENT));
+    }
+
+    public function testReplacementOfResolvedSingletonIsRejected(): void
+    {
+        $container = new Container();
+        $container->factory('resolved', static fn (): object => new \stdClass(), Lifetime::SINGLETON);
+        $container->get('resolved');
+        $this->expectException(InvalidDefinitionException::class);
+        $container->replace(Definition::factory('resolved', static fn (): object => new \stdClass(), Lifetime::SINGLETON));
+    }
+
+    public function testAutowiringResolvesConstructorDependenciesAndExplicitScalars(): void
+    {
+        $container = new Container();
+        $container->bind(ClockContract::class, FixedClock::class, Lifetime::SINGLETON);
+        $container->autowire(ClockConsumer::class);
+        $container->bind(ScalarConsumer::class, parameters: ['endpoint' => 'https://service.example.test']);
+
+        self::assertSame(123, $container->get(ClockConsumer::class)->clock->now());
+        $scalar = $container->get(ScalarConsumer::class);
+        self::assertSame('https://service.example.test', $scalar->endpoint);
+        self::assertSame(30, $scalar->timeout);
+    }
+
+    public function testUnconfiguredScalarAndUnboundInterfaceFailClearly(): void
+    {
+        $container = new Container();
+        $container->autowire(RequiredScalarConsumer::class);
+        $container->autowire(MissingContractConsumer::class);
+
+        try {
+            $container->get(RequiredScalarConsumer::class);
+            self::fail('Required scalar values must be explicit.');
+        } catch (UnresolvableParameterException) {
+            self::assertTrue(true);
+        }
+        $this->expectException(UnboundInterfaceException::class);
+        $container->get(MissingContractConsumer::class);
+    }
+
+    public function testCircularDependencyAndAmbiguousUnionAreRejected(): void
+    {
+        $container = new Container();
+        $container->autowire(CycleFirst::class);
+        try {
+            $container->get(CycleFirst::class);
+            self::fail('Circular constructor dependencies must be rejected.');
+        } catch (CircularDependencyException) {
+            self::assertTrue(true);
+        }
+
+        $container->bind(ClockContract::class, FixedClock::class);
+        $container->bind(OtherContract::class, OtherService::class);
+        $container->autowire(UnionConsumer::class);
+        $this->expectException(AmbiguousDependencyException::class);
+        $container->get(UnionConsumer::class);
+    }
+
+    public function testInvalidInterfaceImplementationAndAliasCycleAreRejected(): void
+    {
+        $container = new Container();
+        try {
+            $container->bind(ClockContract::class, \stdClass::class);
+            self::fail('An incompatible implementation must be rejected.');
+        } catch (InvalidDefinitionException) {
+            self::assertTrue(true);
+        }
+        $container->alias('a', 'b');
+        $this->expectException(AliasCycleException::class);
+        $container->alias('b', 'a');
+    }
+
+    public function testScopedInstancesAreIsolatedAcrossUnitsAndNestedScopes(): void
+    {
+        $container = new Container();
+        $container->bind(ScopedValue::class, lifetime: Lifetime::SCOPED);
+        $first = $container->runInScope(WorkUnitType::JOB, function () use ($container): ScopedValue {
+            $outer = $container->get(ScopedValue::class);
+            self::assertSame($outer, $container->get(ScopedValue::class));
+            $inner = $container->runInScope(WorkUnitType::CUSTOM, fn (): ScopedValue => $container->get(ScopedValue::class));
+            self::assertNotSame($outer, $inner);
+            return $outer;
+        });
+        $second = $container->runInScope(WorkUnitType::JOB, fn (): ScopedValue => $container->get(ScopedValue::class));
+
+        self::assertNotSame($first, $second);
+        $this->expectException(ScopeNotActiveException::class);
+        $container->get(ScopedValue::class);
+    }
+
+    public function testScopeCleanupRunsInReverseOrderAfterSuccessAndFailure(): void
+    {
+        $container = new Container();
+        $events = [];
+        $activeDuringCleanup = null;
+        $scopeUnderTest = null;
+        $container->runInScope(WorkUnitType::TEST, function ($scope) use (&$events, &$activeDuringCleanup, &$scopeUnderTest, $container): void {
+            $scopeUnderTest = $scope;
+            $scope->defer(static function () use (&$events): void { $events[] = 'first'; });
+            $scope->defer(static function () use (&$events): void { $events[] = 'second'; });
+            $scope->defer(function () use (&$activeDuringCleanup, $container): void {
+                $activeDuringCleanup = $container->currentScope();
+            });
+        });
+        self::assertSame(['second', 'first'], $events);
+        self::assertSame($scopeUnderTest, $activeDuringCleanup);
+
+        try {
+            $container->runInScope(WorkUnitType::TEST, function ($scope) use (&$events): void {
+                $scope->defer(static function () use (&$events): void { $events[] = 'after-failure'; });
+                throw new \LogicException('synthetic failure');
+            });
+            self::fail('The operation failure must be rethrown.');
+        } catch (\LogicException $failure) {
+            self::assertSame('synthetic failure', $failure->getMessage());
+        }
+        self::assertSame('after-failure', $events[2]);
+    }
+
+    public function testScopedDisposableClosesAndFibersDoNotInheritScopes(): void
+    {
+        $container = new Container();
+        $container->bind(TestResource::class, lifetime: Lifetime::SCOPED);
+        $resource = null;
+        $container->runInScope(WorkUnitType::WORKER, function () use ($container, &$resource): void {
+            $resource = $container->get(TestResource::class);
+            $fiber = new Fiber(function () use ($container): void {
+                $container->runInScope(WorkUnitType::FIBER, fn () => $container->get(TestResource::class));
+            });
+            $fiber->start();
+        });
+
+        self::assertTrue($resource->closed);
+        self::assertSame(0, $container->activeScopeCount());
+        $this->expectException(ScopeNotActiveException::class);
+        $container->get(TestResource::class);
+    }
+
+    public function testSingletonDisposableClosesExactlyWhenContainerShutsDown(): void
+    {
+        $container = new Container();
+        $resource = new TestResource();
+        $container->instance('resource', $resource);
+        $container->close();
+        $container->close();
+
+        self::assertTrue($resource->closed);
+    }
+
+    public function testContainerAndDefinitionsRefuseSerialization(): void
+    {
+        $container = new Container();
+        $container->instance('api.key', 'synthetic-secret-value');
+        $definition = Definition::factory('api.key', static fn (): string => 'synthetic-secret-value', Lifetime::SINGLETON);
+
+        foreach ([$container, $definition] as $sensitiveState) {
+            try {
+                serialize($sensitiveState);
+                self::fail('Container runtime state must not be serialized.');
+            } catch (SensitiveDataSerializationException $failure) {
+                self::assertStringNotContainsString('synthetic-secret-value', $failure->getMessage());
+            }
+        }
+    }
+}
