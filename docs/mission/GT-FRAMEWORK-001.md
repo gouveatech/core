@@ -38,4 +38,4 @@ Only PHP 8.5.13 was available locally. The remaining PHP and operating-system ma
 
 ## Candidate commit
 
-The implementation candidate commit is `b2f717dc154001ca9f268ef0b55544a4f458c0e8`. It is not tagged or released. The first push and remote CI are pending.
+The implementation candidate commit is `b2f717d2257935179c6494d668bccaa19825c875`. It is not tagged or released. The first push and remote CI are pending.
