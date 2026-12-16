@@ -30,7 +30,7 @@ The isolated Composer consumer installed these exact official Packagist versions
 
 The public repository `https://github.com/gouveatech/core` was created with the official description. Topics were applied, private vulnerability reporting was enabled, the MIT license file is included, and GitHub Actions is configured for Linux and Windows on PHP 8.1 through 8.5 plus the independent integration job. Git Guard is installed locally; `commit-msg`, `pre-commit`, and `pre-push` report `ok`.
 
-GouveaTech Code Audit scan passed with zero findings across 95 files before the implementation commit. Git Guard reports `commit-msg`, `pre-commit`, and `pre-push` as `ok`. The authorship audit, push, and remote CI are still pending.
+GouveaTech Code Audit scan passed with zero findings across 95 files before the implementation commit. Git Guard reports `commit-msg`, `pre-commit`, and `pre-push` as `ok`. An initial authorship audit found zero findings in the unpublished history. Because the empty remote has no `origin/main` ref yet, `origin/main..HEAD` cannot resolve; the full history will receive a final audit immediately before push. Push and remote CI are pending.
 
 ## Limitations and deferred release gate
 
