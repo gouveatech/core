@@ -14,7 +14,7 @@ Public contracts include `Application`, `Kernel`, `Container`, `Definition`, `Li
 
 ## Dependencies and package integrations
 
-Runtime requirements are PHP `>=8.1 <8.6` and `psr/container:^2.0`; the lock resolved `psr/container` 2.0.2. Development requirements are PHPUnit and PHPStan. No framework runtime dependency was added.
+Runtime requirements are PHP `>=8.1 <8.6` and `psr/container:^2.0`; the lock resolved `psr/container` 2.0.2. Development requirements are PHPUnit 10.5.67 and PHPStan 2.4.0. No framework runtime dependency was added.
 
 The isolated Composer consumer installed these exact official Packagist versions: `gouveatech/validator` 0.1.0, `gouveatech/money` 0.1.0, `gouveatech/multitenant` 0.1.0, and `gouveatech/qrcode` 0.1.0. Each package is registered by an explicit provider and exercised by the CLI demo. No library implementation was changed. Packagist returned HTTP 404 for `gouveatech/core`; its registration remains deferred until after the independent review and release gate.
 
@@ -24,13 +24,13 @@ The isolated Composer consumer installed these exact official Packagist versions
 - `composer check`: passed; 73 project PHP files linted, 32 PHPUnit tests passed with 112 assertions, and PHPStan level `max` reported no errors.
 - `composer audit --locked`: no advisories in the core lock or the independent integration consumer lock.
 - CLI integration output: Validator passed; Money returned `39.80` BRL; the synthetic tenant ID was `synthetic-tenant`; QR Code returned an SVG prefix; application config loaded as expected.
-- The local runtime is PHP 8.5.13. The PHP 8.1–8.5 Linux/Windows GitHub Actions matrix has been configured; remote CI results are pending.
+- The local runtime is PHP 8.5.13. The first GitHub Actions run failed to install the lock on PHP 8.1 and 8.2 because PHPUnit 12 requires PHP `>=8.3`. PHPUnit is now constrained to `^10.5`, with 10.5.67 locked; `composer check` passed again locally with 32 tests and 112 assertions. The corrected PHP 8.1–8.5 Linux/Windows matrix is pending a remote rerun.
 
 ## CI, audits, and repository publication
 
 The public repository `https://github.com/gouveatech/core` was created with the official description. Topics were applied, private vulnerability reporting was enabled, the MIT license file is included, and GitHub Actions is configured for Linux and Windows on PHP 8.1 through 8.5 plus the independent integration job. Git Guard is installed locally; `commit-msg`, `pre-commit`, and `pre-push` report `ok`.
 
-GouveaTech Code Audit scan passed with zero findings across 95 files before the implementation commit. Git Guard reports `commit-msg`, `pre-commit`, and `pre-push` as `ok`. An initial authorship audit found zero findings in the unpublished history. Because the empty remote has no `origin/main` ref yet, `origin/main..HEAD` cannot resolve; the full history will receive a final audit immediately before push. Push and remote CI are pending.
+GouveaTech Code Audit scan passed with zero findings across 95 files before the implementation commit. Git Guard reports `commit-msg`, `pre-commit`, and `pre-push` as `ok`. The first push published `main` at `3155a5868ee323c99fd8e377c6870daa43aba39d`; CI run 1 found the PHPUnit compatibility issue described above. The compatibility correction is prepared locally; the changed-file scan, final authorship audit, follow-up push, and corrected remote CI run are pending.
 
 ## Limitations and deferred release gate
 
@@ -38,4 +38,4 @@ Only PHP 8.5.13 was available locally. The remaining PHP and operating-system ma
 
 ## Candidate commit
 
-The implementation candidate commit is `b2f717d2257935179c6494d668bccaa19825c875`. It is not tagged or released. The first push and remote CI are pending.
+The implementation candidate commit is `b2f717d2257935179c6494d668bccaa19825c875`. It is published, but not tagged or released. The compatibility correction awaits its follow-up commit and CI run. No `v0.1.0` tag or release may be created before Claudinho's independent review.
