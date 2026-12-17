@@ -30,9 +30,15 @@ While a singleton is being constructed, resolving any scoped entry in that same 
 
 The container cannot inspect arbitrary object graphs or infer that a factory-created child Fiber belongs to its caller. Do not inject a scoped object into an externally created instance, pass scoped objects across Fiber boundaries, or have a singleton factory return a scoped object resolved in a separately spawned Fiber. The host application remains responsible for references retained outside container resolution.
 
+This guard applies to scoped lookups made through the container. A singleton factory can bypass it by reading `currentScope()->get()` directly; a singleton can also retain the container and cache a scoped object during a later call. Those patterns, and references retained by host code, remain the host application's responsibility.
+
+The container assigns monotonically increasing IDs to Fibers through a `WeakMap`, so its singleton-construction markers do not retain Fiber objects and an object ID cannot be reused as a live identity. Destroying an abandoned Fiber runs the resolution `finally` and releases its marker. If the caller still holds a suspended Fiber reference, its singleton remains reserved until that Fiber resumes, terminates, or is destroyed; `closeFiberScopes()` closes work scopes but does not abort a singleton factory.
+
 ## Replacing definitions
 
 Duplicate IDs are rejected by default. Before bootstrap, callers may explicitly replace an unresolved definition with `replace()`. Replacing a resolved singleton or instance is rejected because existing references cannot be updated safely. An instance supplied as the replacement is tracked for disposal when the container closes. `freeze()` prevents all further definition and alias changes; the kernel freezes the container after every provider has completed `register()` and before any provider `boot()` runs.
+
+If the same disposable object is registered under more than one singleton ID, the container can call `close()` once per registration. Disposable singleton implementations should make `close()` idempotent.
 
 ## Scope and concurrency
 

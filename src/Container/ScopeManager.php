@@ -59,8 +59,7 @@ final class ScopeManager
     /** @param callable(ExecutionScope): mixed $operation */
     public function run(WorkUnitType $type, callable $operation, string $label = ''): mixed
     {
-        $fiber = Fiber::getCurrent();
-        if ($fiber !== null && isset($this->cancelledFibers[$fiber])) {
+        if ($this->isCancelled()) {
             throw new ScopeManagerException('A cancelled Fiber cannot start another execution scope.');
         }
 
@@ -213,5 +212,12 @@ final class ScopeManager
         }
 
         $this->fiberStacks[$fiber] = $stack;
+    }
+
+    private function isCancelled(): bool
+    {
+        $fiber = Fiber::getCurrent();
+
+        return $fiber !== null && isset($this->cancelledFibers[$fiber]);
     }
 }

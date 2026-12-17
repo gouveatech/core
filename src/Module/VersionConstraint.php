@@ -28,8 +28,8 @@ final class VersionConstraint
 
         $comparison = version_compare($version, $parsed['version']);
         return match ($parsed['operator']) {
-            '^' => $comparison >= 0 && version_compare($version, $parsed['upper'] ?? $parsed['version']) < 0,
-            '~' => $comparison >= 0 && version_compare($version, $parsed['upper'] ?? $parsed['version']) < 0,
+            '^' => $comparison >= 0 && version_compare(self::numericVersion($version), $parsed['upper'] ?? $parsed['version']) < 0,
+            '~' => $comparison >= 0 && version_compare(self::numericVersion($version), $parsed['upper'] ?? $parsed['version']) < 0,
             '>=' => $comparison >= 0,
             '<=' => $comparison <= 0,
             '>' => $comparison > 0,
@@ -56,16 +56,22 @@ final class VersionConstraint
         $upper = null;
         if ($operator === '^') {
             if ($parts[0] > 0) {
-                $upper = ($parts[0] + 1) . '.0.0-dev';
+                $upper = ($parts[0] + 1) . '.0.0';
             } elseif ($parts[1] > 0) {
-                $upper = '0.' . ($parts[1] + 1) . '.0-dev';
+                $upper = '0.' . ($parts[1] + 1) . '.0';
             } else {
-                $upper = '0.0.' . ($parts[2] + 1) . '-dev';
+                $upper = '0.0.' . ($parts[2] + 1);
             }
         } elseif ($operator === '~') {
-            $upper = $parts[0] . '.' . ($parts[1] + 1) . '.0-dev';
+            $upper = $parts[0] . '.' . ($parts[1] + 1) . '.0';
         }
 
         return ['operator' => $operator, 'version' => $version, 'upper' => $upper];
+    }
+
+    private static function numericVersion(string $version): string
+    {
+        $withoutPrerelease = explode('-', $version, 2)[0];
+        return explode('+', $withoutPrerelease, 2)[0];
     }
 }

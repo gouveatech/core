@@ -421,6 +421,29 @@ final class ContainerTest extends TestCase
         self::assertSame($builder->getReturn(), $container->get('slow.singleton'));
     }
 
+    public function testAbandonedFiberReleasesSingletonConstructionAndDoesNotCachePartialValue(): void
+    {
+        $container = new Container();
+        $factoryCalls = 0;
+        $container->factory('pool', static function () use (&$factoryCalls): \stdClass {
+            ++$factoryCalls;
+            if (Fiber::getCurrent() !== null) {
+                Fiber::suspend();
+            }
+            return new \stdClass();
+        }, Lifetime::SINGLETON);
+
+        $fiber = new Fiber(static fn (): mixed => $container->get('pool'));
+        $fiber->start();
+        self::assertSame(1, $factoryCalls);
+        unset($fiber);
+
+        $pool = $container->get('pool');
+        self::assertInstanceOf(\stdClass::class, $pool);
+        self::assertSame(2, $factoryCalls, 'The abandoned construction must not cache its unfinished result.');
+        self::assertSame($pool, $container->get('pool'));
+    }
+
     public function testRegisteredEntryCannotLeakNotFoundExceptionFromFactory(): void
     {
         $container = new Container();

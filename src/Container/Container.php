@@ -43,8 +43,13 @@ final class Container implements ContainerInterface
     /** @var array<string, mixed> */
     private array $singletons = [];
 
-    /** @var array<string, Fiber<mixed, mixed, mixed, mixed>|null> */
+    /** @var array<string, int> singleton ID => non-retaining Fiber identity (0 for main execution) */
     private array $creatingSingletons = [];
+
+    /** @var WeakMap<object, int> */
+    private WeakMap $fiberIds;
+
+    private int $nextFiberId = 0;
 
     /** @var WeakMap<object, list<string>> */
     private WeakMap $fiberResolutionStacks;
@@ -60,6 +65,7 @@ final class Container implements ContainerInterface
     {
         $this->scopes = $scopes ?? new ScopeManager();
         $this->fiberResolutionStacks = new WeakMap();
+        $this->fiberIds = new WeakMap();
     }
 
     /**
@@ -305,7 +311,7 @@ final class Container implements ContainerInterface
                     if (array_key_exists($id, $this->creatingSingletons)) {
                         throw new ConcurrentResolutionException("The singleton entry '{$id}' is already being created in another Fiber.");
                     }
-                    $this->creatingSingletons[$id] = Fiber::getCurrent();
+                    $this->creatingSingletons[$id] = $this->currentFiberId();
                 }
 
                 try {
@@ -477,10 +483,10 @@ final class Container implements ContainerInterface
 
     private function assertScopedResolutionAllowed(string $scopedId): void
     {
-        $currentFiber = Fiber::getCurrent();
+        $currentFiberId = $this->currentFiberId();
         $buildingSingletons = [];
-        foreach ($this->creatingSingletons as $id => $ownerFiber) {
-            if ($ownerFiber === $currentFiber) {
+        foreach ($this->creatingSingletons as $id => $ownerFiberId) {
+            if ($ownerFiberId === $currentFiberId) {
                 $buildingSingletons[] = $id;
             }
         }
@@ -490,6 +496,21 @@ final class Container implements ContainerInterface
                 . implode(', ', $buildingSingletons) . ' are being constructed in this Fiber.',
             );
         }
+    }
+
+    private function currentFiberId(): int
+    {
+        $fiber = Fiber::getCurrent();
+        if ($fiber === null) {
+            return 0;
+        }
+        if (!isset($this->fiberIds[$fiber])) {
+            $fiberId = $this->nextFiberId + 1;
+            $this->nextFiberId = $fiberId;
+            $this->fiberIds[$fiber] = $fiberId;
+        }
+
+        return $this->fiberIds[$fiber];
     }
 
     /** @return list<string> */

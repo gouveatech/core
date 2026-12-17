@@ -38,7 +38,7 @@ The example only maps selected values. Avoid copying secrets into general diagno
 
 ## Environment values
 
-Pass an `Environment` object populated with synthetic values in tests or use `Environment::fromProcess()` in an application. The process loader reads `getenv()` and string values from `$_ENV`; it ignores `$_SERVER`, numeric names, and request-derived `HTTP_*`, `CONTENT_TYPE`, and `CONTENT_LENGTH` names. This keeps client headers and SAPI request data out of the process configuration source. The abstraction supports explicit reads, required values, strict boolean and integer conversion, conventional names (`development`, `testing`, `staging`, and `production`), and custom names.
+Pass an `Environment` object populated with synthetic values in tests or use `Environment::fromProcess()` in an application. The process loader reads `getenv()` and string values from `$_ENV`; it ignores `$_SERVER`, numeric names, and request-derived `HTTP_*`, `CONTENT_TYPE`, and `CONTENT_LENGTH` names. CGI or other SAPI integrations can export request data under additional names such as `REDIRECT_HTTP_AUTHORIZATION` or `QUERY_STRING`; those names are not filtered. Treat every request-derived value as untrusted and map only reviewed process settings into application configuration. The abstraction supports explicit reads, required values, strict boolean and integer conversion, conventional names (`development`, `testing`, `staging`, and `production`), and custom names.
 
 Boolean values accepted without coercion are `1`, `true`, `yes`, `on`, `0`, `false`, `no`, and `off`, case-insensitively. Integers must be valid whole-number strings within the PHP integer range. Invalid values throw `InvalidEnvironmentValueException`.
 

@@ -215,10 +215,77 @@ final class KernelModuleProviderTest extends TestCase
 
     public function testCaretAndTildeUpperBoundsExcludeNextVersionPrereleases(): void
     {
-        self::assertFalse(VersionConstraint::matches('2.0.0-beta', '^1.0.0'));
-        self::assertFalse(VersionConstraint::matches('1.3.0-beta', '~1.2.3'));
+        foreach ([
+            'alpha', 'beta', 'RC.1', 'dev', 'next', 'canary', 'nightly', 'snapshot',
+            'experimental', 'milestone.1', 'm1', 'final', 'x', 'DEV', 'preview.7',
+        ] as $label) {
+            self::assertFalse(VersionConstraint::matches('2.0.0-' . $label, '^1.0.0'), $label);
+            self::assertFalse(VersionConstraint::matches('1.3.0-' . $label, '~1.2.3'), $label);
+        }
+
         self::assertTrue(VersionConstraint::matches('1.9.0', '^1.0.0'));
+        self::assertTrue(VersionConstraint::matches('1.9.0+build.17', '^1.0.0'));
+        self::assertTrue(VersionConstraint::matches('1.8.0-alpha', '^1.0.0'));
+        self::assertFalse(VersionConstraint::matches('2.0.0', '^1.0.0'));
+        self::assertFalse(VersionConstraint::matches('2.0.0+build.17', '^1.0.0'));
+        self::assertFalse(VersionConstraint::matches('2.0.0-next+build.17', '^1.0.0'));
+
+        self::assertFalse(VersionConstraint::matches('0.2.0-nightly', '^0.1.0'));
+        self::assertFalse(VersionConstraint::matches('0.0.4-next', '^0.0.3'));
+        self::assertFalse(VersionConstraint::matches('0.0.1-beta', '^0.0.0'));
+        self::assertTrue(VersionConstraint::matches('0.1.9', '^0.1.0'));
+        self::assertTrue(VersionConstraint::matches('0.0.3', '^0.0.3'));
+
         self::assertTrue(VersionConstraint::matches('1.2.9', '~1.2.3'));
+        self::assertTrue(VersionConstraint::matches('1.2.4-beta', '~1.2.3'));
+        self::assertFalse(VersionConstraint::matches('1.3.0', '~1.2.3'));
+        self::assertFalse(VersionConstraint::matches('1.3.0-snapshot+build.2', '~1.2.3'));
+
+        self::assertTrue(VersionConstraint::matches('2.0.0-beta', '<2.0.0'));
+        self::assertTrue(VersionConstraint::matches('2.0.0-nightly', '>=1.0.0'));
+        self::assertTrue(VersionConstraint::matches('2.0.0', '<=2.0.0'));
+        self::assertTrue(VersionConstraint::matches('2.0.0', '>1.0.0'));
+        self::assertTrue(VersionConstraint::matches('1.0.0', '=1.0.0'));
+        self::assertFalse(VersionConstraint::matches('2.0.0-beta', '=2.0.0'));
+    }
+
+    public function testAbandonedFibersCloseNestedScopesImmediatelyWithoutCycleCollection(): void
+    {
+        $container = new Container();
+        $container->bind(FiberScopeResource::class, lifetime: Lifetime::SCOPED);
+        $app = new Application(container: $container);
+        $app->boot();
+        $events = [];
+        $resources = [];
+
+        for ($index = 0; $index < 200; ++$index) {
+            $fiber = new Fiber(function () use ($app, $container, &$events, &$resources, $index): void {
+                $app->run(WorkUnitType::JOB, function (ExecutionScope $outer) use ($app, $container, &$events, &$resources, $index): void {
+                    $resources[] = $container->get(FiberScopeResource::class);
+                    $outer->defer(static function () use (&$events, $index): void { $events[] = 'outer:' . $index; });
+                    $app->run(WorkUnitType::CUSTOM, function (ExecutionScope $inner) use ($container, &$events, &$resources, $index): void {
+                        $resources[] = $container->get(FiberScopeResource::class);
+                        $inner->defer(static function () use (&$events, $index): void { $events[] = 'inner:' . $index; });
+                        Fiber::suspend();
+                    });
+                });
+            });
+            $fiber->start();
+            self::assertSame(2, $container->activeScopeCount());
+            unset($fiber);
+
+            self::assertSame(0, $container->activeScopeCount(), 'Abandoned Fiber must not wait for cycle collection.');
+            self::assertSame(2 * ($index + 1), count($events));
+            self::assertSame('inner:' . $index, $events[count($events) - 2]);
+            self::assertSame('outer:' . $index, $events[count($events) - 1]);
+        }
+
+        self::assertCount(400, $resources);
+        foreach ($resources as $resource) {
+            self::assertSame(1, $resource->closeCount);
+        }
+        $app->shutdown();
+        self::assertSame(ApplicationState::STOPPED, $app->state());
     }
 
     public function testDuplicateModulesAndProvidersAreRejected(): void
@@ -372,7 +439,6 @@ final class KernelModuleProviderTest extends TestCase
         self::assertSame(1, $container->activeScopeCount());
         self::assertSame(0, $resource->closeCount);
         unset($fiber);
-        gc_collect_cycles();
 
         self::assertSame(1, $resource->closeCount);
         self::assertSame(1, $cleanupCount);
