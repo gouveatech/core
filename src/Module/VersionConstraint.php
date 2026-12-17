@@ -56,14 +56,14 @@ final class VersionConstraint
         $upper = null;
         if ($operator === '^') {
             if ($parts[0] > 0) {
-                $upper = ($parts[0] + 1) . '.0.0';
+                $upper = ($parts[0] + 1) . '.0.0-dev';
             } elseif ($parts[1] > 0) {
-                $upper = '0.' . ($parts[1] + 1) . '.0';
+                $upper = '0.' . ($parts[1] + 1) . '.0-dev';
             } else {
-                $upper = '0.0.' . ($parts[2] + 1);
+                $upper = '0.0.' . ($parts[2] + 1) . '-dev';
             }
         } elseif ($operator === '~') {
-            $upper = $parts[0] . '.' . ($parts[1] + 1) . '.0';
+            $upper = $parts[0] . '.' . ($parts[1] + 1) . '.0-dev';
         }
 
         return ['operator' => $operator, 'version' => $version, 'upper' => $upper];

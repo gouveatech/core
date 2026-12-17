@@ -32,24 +32,29 @@ final class Environment
         $values = getenv();
         $filtered = [];
         foreach ($values as $key => $value) {
-            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $key) === 1) {
+            if (self::isTrustedProcessVariableName($key)) {
                 $filtered[$key] = $value;
             }
         }
         $values = $filtered;
         foreach ($_ENV as $key => $value) {
-            if (is_string($key) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $key) === 1
-                && is_string($value) && !array_key_exists($key, $values)) {
-                $values[$key] = $value;
-            }
-        }
-        foreach ($_SERVER as $key => $value) {
-            if (is_string($key) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $key) === 1
+            if (self::isTrustedProcessVariableName($key)
                 && is_string($value) && !array_key_exists($key, $values)) {
                 $values[$key] = $value;
             }
         }
         return new self($values);
+    }
+
+    private static function isTrustedProcessVariableName(mixed $name): bool
+    {
+        if (!is_string($name) || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) !== 1) {
+            return false;
+        }
+
+        $normalized = strtoupper($name);
+        return !str_starts_with($normalized, 'HTTP_')
+            && !in_array($normalized, ['CONTENT_TYPE', 'CONTENT_LENGTH'], true);
     }
 
     public function has(string $name): bool

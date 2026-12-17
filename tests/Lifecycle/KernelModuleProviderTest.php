@@ -11,6 +11,7 @@ use GouveaTech\Core\Application\Application;
 use GouveaTech\Core\Application\ApplicationState;
 use GouveaTech\Core\Config\ConfigRepository;
 use GouveaTech\Core\Container\Container;
+use GouveaTech\Core\Container\DisposableInterface;
 use GouveaTech\Core\Container\Lifetime;
 use GouveaTech\Core\Exception\BootstrapException;
 use GouveaTech\Core\Exception\DuplicateModuleException;
@@ -21,14 +22,30 @@ use GouveaTech\Core\Exception\ModuleCycleException;
 use GouveaTech\Core\Exception\ProviderCycleException;
 use GouveaTech\Core\Exception\ShutdownException;
 use GouveaTech\Core\Exception\ScopeCleanupException;
+use GouveaTech\Core\Exception\ScopeNotActiveException;
 use GouveaTech\Core\Lifecycle\ExecutionScope;
 use GouveaTech\Core\Lifecycle\WorkUnitType;
 use GouveaTech\Core\Module\Module;
 use GouveaTech\Core\Module\ModuleMetadata;
+use GouveaTech\Core\Module\VersionConstraint;
 use GouveaTech\Core\Provider\ServiceProvider;
 
 final class WorkScopedService
 {
+}
+
+final class FiberScopeResource implements DisposableInterface
+{
+    public int $closeCount = 0;
+    public bool $failOnClose = false;
+
+    public function close(): void
+    {
+        ++$this->closeCount;
+        if ($this->failOnClose) {
+            throw new \RuntimeException('synthetic Fiber resource disposal failure');
+        }
+    }
 }
 
 final class RecordingProvider implements ServiceProvider
@@ -168,6 +185,42 @@ final class KernelModuleProviderTest extends TestCase
         $app->shutdown();
     }
 
+    public function testModuleDependenciesOrderAllDependencyProvidersBeforeDependentProviders(): void
+    {
+        $events = [];
+        $app = new Application();
+        $app->addModule(new StubModule(
+            new ModuleMetadata('billing', '1.0.0', ['bridge' => '^1.0.0']),
+            [new RecordingProvider('billing.p', $events)],
+        ));
+        $app->addModule(new StubModule(
+            new ModuleMetadata('bridge', '1.0.0', ['base' => '^1.0.0']),
+            [],
+        ));
+        $app->addModule(new StubModule(
+            new ModuleMetadata('base', '1.0.0'),
+            [
+                new RecordingProvider('base.main', $events, ['base.log']),
+                new RecordingProvider('base.log', $events),
+            ],
+        ));
+
+        $app->boot();
+        self::assertSame(
+            ['base.log:boot', 'base.main:boot', 'billing.p:boot'],
+            array_values(array_filter($events, static fn (string $event): bool => str_ends_with($event, ':boot'))),
+        );
+        $app->shutdown();
+    }
+
+    public function testCaretAndTildeUpperBoundsExcludeNextVersionPrereleases(): void
+    {
+        self::assertFalse(VersionConstraint::matches('2.0.0-beta', '^1.0.0'));
+        self::assertFalse(VersionConstraint::matches('1.3.0-beta', '~1.2.3'));
+        self::assertTrue(VersionConstraint::matches('1.9.0', '^1.0.0'));
+        self::assertTrue(VersionConstraint::matches('1.2.9', '~1.2.3'));
+    }
+
     public function testDuplicateModulesAndProvidersAreRejected(): void
     {
         $events = [];
@@ -295,6 +348,159 @@ final class KernelModuleProviderTest extends TestCase
             $fiber->start();
         });
         self::assertNotSame($parent, $child);
+        $app->shutdown();
+    }
+
+    public function testDiscardedSuspendedFiberRunsFinallyAndDoesNotBlockShutdown(): void
+    {
+        $container = new Container();
+        $container->bind(FiberScopeResource::class, lifetime: Lifetime::SCOPED);
+        $app = new Application(container: $container);
+        $app->boot();
+        $resource = null;
+        $cleanupCount = 0;
+
+        $fiber = new Fiber(function () use ($app, $container, &$resource, &$cleanupCount): void {
+            $app->run(WorkUnitType::FIBER, function (ExecutionScope $scope) use ($container, &$resource, &$cleanupCount): void {
+                $resource = $container->get(FiberScopeResource::class);
+                $scope->defer(static function () use (&$cleanupCount): void { ++$cleanupCount; });
+                Fiber::suspend();
+            });
+        });
+        $fiber->start();
+
+        self::assertSame(1, $container->activeScopeCount());
+        self::assertSame(0, $resource->closeCount);
+        unset($fiber);
+        gc_collect_cycles();
+
+        self::assertSame(1, $resource->closeCount);
+        self::assertSame(1, $cleanupCount);
+        self::assertSame(0, $container->activeScopeCount());
+        $app->shutdown();
+        self::assertSame(ApplicationState::STOPPED, $app->state());
+    }
+
+    public function testSuspendedFiberScopesCanBeClosedWithExternalReferenceAndResumeSafely(): void
+    {
+        $container = new Container();
+        $container->bind(FiberScopeResource::class, lifetime: Lifetime::SCOPED);
+        $app = new Application(container: $container);
+        $app->boot();
+        $resources = [];
+        $events = [];
+        $resumeFailure = null;
+
+        $fiber = new Fiber(function () use ($app, $container, &$resources, &$events, &$resumeFailure): void {
+            $app->run(WorkUnitType::FIBER, function (ExecutionScope $outer) use ($app, $container, &$resources, &$events, &$resumeFailure): void {
+                $resources[] = $container->get(FiberScopeResource::class);
+                $outer->defer(function () use (&$events, $container, $outer): void {
+                    self::assertSame($outer, $container->currentScope());
+                    $events[] = 'outer';
+                });
+                $app->run(WorkUnitType::CUSTOM, function (ExecutionScope $inner) use ($container, &$resources, &$events, &$resumeFailure): void {
+                    $resources[] = $container->get(FiberScopeResource::class);
+                    $resources[1]->failOnClose = true;
+                    $inner->defer(function () use (&$events, $container, $inner): void {
+                        self::assertSame($inner, $container->currentScope());
+                        $events[] = 'inner';
+                    });
+                    Fiber::suspend();
+                    try {
+                        $container->get(FiberScopeResource::class);
+                    } catch (\Throwable $failure) {
+                        $resumeFailure = $failure;
+                    }
+                });
+            });
+        });
+        $fiber->start();
+
+        try {
+            $container->closeFiberScopes($fiber);
+            self::fail('A failing resource close must be reported after all scope cleanup runs.');
+        } catch (ScopeCleanupException $failure) {
+            self::assertNull($failure->workFailure);
+            self::assertCount(1, $failure->cleanupFailures);
+            self::assertSame('synthetic Fiber resource disposal failure', $failure->cleanupFailures[0]->getMessage());
+        }
+        self::assertSame(['inner', 'outer'], $events);
+        self::assertSame([1, 1], array_map(static fn (FiberScopeResource $resource): int => $resource->closeCount, $resources));
+        self::assertSame(0, $container->activeScopeCount());
+
+        $fiber->resume();
+        self::assertTrue($fiber->isTerminated());
+        self::assertInstanceOf(ScopeNotActiveException::class, $resumeFailure);
+        self::assertSame([1, 1], array_map(static fn (FiberScopeResource $resource): int => $resource->closeCount, $resources));
+        $app->shutdown();
+        self::assertSame(ApplicationState::STOPPED, $app->state());
+    }
+
+    public function testExplicitFiberScopeClosureAllowsShutdownWhileFiberReferenceRemains(): void
+    {
+        $container = new Container();
+        $app = new Application(container: $container);
+        $app->boot();
+        $fiber = new Fiber(function () use ($app): void {
+            $app->run(WorkUnitType::FIBER, static function (): void { Fiber::suspend(); });
+        });
+        $fiber->start();
+
+        $container->closeFiberScopes($fiber);
+        self::assertTrue($fiber->isSuspended());
+        self::assertSame(0, $container->activeScopeCount());
+        $app->shutdown();
+        self::assertSame(ApplicationState::STOPPED, $app->state());
+    }
+
+    public function testResumedFiberCompletesNormallyAndClosesItsScope(): void
+    {
+        $container = new Container();
+        $container->bind(FiberScopeResource::class, lifetime: Lifetime::SCOPED);
+        $app = new Application(container: $container);
+        $app->boot();
+        $resource = null;
+
+        $fiber = new Fiber(function () use ($app, $container, &$resource): void {
+            $app->run(WorkUnitType::FIBER, function () use ($container, &$resource): void {
+                $resource = $container->get(FiberScopeResource::class);
+                Fiber::suspend();
+                self::assertSame($resource, $container->get(FiberScopeResource::class));
+            });
+        });
+        $fiber->start();
+        self::assertSame(1, $container->activeScopeCount());
+        $fiber->resume();
+
+        self::assertTrue($fiber->isTerminated());
+        self::assertSame(1, $resource->closeCount);
+        self::assertSame(0, $container->activeScopeCount());
+        $app->shutdown();
+    }
+
+    public function testFiberWorkFailureRemainsPrimaryWhenScopeCleanupAlsoFails(): void
+    {
+        $container = new Container();
+        $app = new Application(container: $container);
+        $app->boot();
+        $fiber = new Fiber(function () use ($app): void {
+            $app->run(WorkUnitType::FIBER, function (ExecutionScope $scope): void {
+                $scope->defer(static function (): void { throw new \RuntimeException('synthetic Fiber cleanup failure'); });
+                Fiber::suspend();
+                throw new \LogicException('synthetic Fiber work failure');
+            });
+        });
+        $fiber->start();
+
+        try {
+            $fiber->resume();
+            self::fail('Fiber work and cleanup failures must be reported.');
+        } catch (ScopeCleanupException $failure) {
+            self::assertSame('synthetic Fiber work failure', $failure->workFailure?->getMessage());
+            self::assertCount(1, $failure->cleanupFailures);
+            self::assertSame('synthetic Fiber cleanup failure', $failure->cleanupFailures[0]->getMessage());
+        }
+        self::assertSame(0, $container->activeScopeCount());
         $app->shutdown();
     }
 

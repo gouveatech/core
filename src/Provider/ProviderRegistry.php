@@ -14,7 +14,11 @@ final class ProviderRegistry
     /** @var array<string, ServiceProvider> */
     private array $providers = [];
 
-    public function add(ServiceProvider $provider): self
+    /** @var array<string, list<string>> */
+    private array $additionalDependencies = [];
+
+    /** @param list<string> $additionalDependencies */
+    public function add(ServiceProvider $provider, array $additionalDependencies = []): self
     {
         $id = $provider->id();
         if ($id === '') {
@@ -24,6 +28,7 @@ final class ProviderRegistry
             throw new DuplicateProviderException("The service provider '{$id}' is already registered.");
         }
         $this->providers[$id] = $provider;
+        $this->additionalDependencies[$id] = array_values(array_unique($additionalDependencies));
         return $this;
     }
 
@@ -31,7 +36,11 @@ final class ProviderRegistry
     public function ordered(): array
     {
         foreach ($this->providers as $provider) {
-            foreach ($provider->dependencies() as $dependency) {
+            $dependencies = [
+                ...$provider->dependencies(),
+                ...($this->additionalDependencies[$provider->id()] ?? []),
+            ];
+            foreach ($dependencies as $dependency) {
                 if (!isset($this->providers[$dependency])) {
                     throw new MissingProviderDependencyException("Provider '{$provider->id()}' requires missing provider '{$dependency}'.");
                 }
@@ -43,7 +52,11 @@ final class ProviderRegistry
         while ($remaining !== []) {
             $progress = false;
             foreach ($remaining as $id => $provider) {
-                if (array_diff($provider->dependencies(), array_keys($ordered)) === []) {
+                $dependencies = [
+                    ...$provider->dependencies(),
+                    ...($this->additionalDependencies[$id] ?? []),
+                ];
+                if (array_diff($dependencies, array_keys($ordered)) === []) {
                     $ordered[$id] = $provider;
                     unset($remaining[$id]);
                     $progress = true;

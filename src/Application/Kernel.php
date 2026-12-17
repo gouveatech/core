@@ -43,15 +43,27 @@ final class Kernel
 
         try {
             $moduleOrder = $this->modules->ordered();
+            $providersByModule = [];
             foreach ($moduleOrder as $module) {
                 $metadata = $module->metadata();
                 $moduleConfiguration = $module->configuration();
                 if ($moduleConfiguration !== []) {
                     $this->application->configuration()->addSource('module:' . $metadata->id, $moduleConfiguration, 25);
                 }
-                foreach ($module->providers() as $provider) {
-                    $this->providers->add($provider);
+                $requiredProviderIds = [];
+                foreach (array_keys($metadata->dependencies) as $dependencyId) {
+                    array_push($requiredProviderIds, ...($providersByModule[$dependencyId] ?? []));
                 }
+                $requiredProviderIds = array_values(array_unique($requiredProviderIds));
+                $moduleProviderIds = [];
+                foreach ($module->providers() as $provider) {
+                    $this->providers->add($provider, $requiredProviderIds);
+                    $moduleProviderIds[] = $provider->id();
+                }
+                $providersByModule[$metadata->id] = array_values(array_unique([
+                    ...$requiredProviderIds,
+                    ...$moduleProviderIds,
+                ]));
             }
             $this->modules->freeze();
             $this->application->configuration()->freeze();

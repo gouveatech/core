@@ -144,6 +144,54 @@ final class ConfigEnvironmentTest extends TestCase
         $environment->require('MISSING');
     }
 
+    public function testProcessEnvironmentRejectsNumericNamesAndRequestServerVariables(): void
+    {
+        $headerName = 'HTTP_X_GT_CORE_PROBE';
+        $previousServerHeader = $_SERVER[$headerName] ?? null;
+        $hadServerHeader = array_key_exists($headerName, $_SERVER);
+        $previousEnvironmentHeader = $_ENV[$headerName] ?? null;
+        $hadEnvironmentHeader = array_key_exists($headerName, $_ENV);
+        $previousQueryString = $_SERVER['QUERY_STRING'] ?? null;
+        $hadQueryString = array_key_exists('QUERY_STRING', $_SERVER);
+        $previousHttpVariable = getenv($headerName);
+        $previousNumericVariable = getenv('123');
+
+        putenv($headerName . '=synthetic-client-header');
+        putenv('123=synthetic-numeric-name');
+        $_ENV[$headerName] = 'synthetic-client-header';
+        $_SERVER[$headerName] = 'synthetic-client-header';
+        $_SERVER['QUERY_STRING'] = 'synthetic-client-query';
+
+        try {
+            $environment = Environment::fromProcess();
+            self::assertNull($environment->get($headerName));
+            self::assertNull($environment->get('QUERY_STRING'));
+            self::assertFalse($environment->has('123'));
+        } finally {
+            $previousHttpVariable === false
+                ? putenv($headerName)
+                : putenv($headerName . '=' . $previousHttpVariable);
+            $previousNumericVariable === false
+                ? putenv('123')
+                : putenv('123=' . $previousNumericVariable);
+            if ($hadServerHeader) {
+                $_SERVER[$headerName] = $previousServerHeader;
+            } else {
+                unset($_SERVER[$headerName]);
+            }
+            if ($hadEnvironmentHeader) {
+                $_ENV[$headerName] = $previousEnvironmentHeader;
+            } else {
+                unset($_ENV[$headerName]);
+            }
+            if ($hadQueryString) {
+                $_SERVER['QUERY_STRING'] = $previousQueryString;
+            } else {
+                unset($_SERVER['QUERY_STRING']);
+            }
+        }
+    }
+
     public function testDefaultEnvironmentAndSecretSafeExceptions(): void
     {
         $environment = new Environment(['API_KEY' => 'synthetic-secret-value']);

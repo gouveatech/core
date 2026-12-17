@@ -26,9 +26,13 @@ Union parameters with multiple resolvable classes and intersection parameters wi
 
 Scoped entries can only be resolved inside `Container::runInScope()` or `Application::run()`. They are disposed at scope end if they implement `DisposableInterface`; callers can also register cleanup with `ExecutionScope::defer()`.
 
+While a singleton is being constructed, resolving any scoped entry in that same Fiber throws `CaptiveDependencyException`. This runtime check also covers nested resolutions through autowiring, transient services, aliases, and factories. The singleton is not cached after this failure, so a later worker iteration can retry safely. Separate Fibers keep independent scopes and resolution state; an unrelated Fiber can continue its own scoped work while another Fiber constructs a singleton.
+
+The container cannot inspect arbitrary object graphs or infer that a factory-created child Fiber belongs to its caller. Do not inject a scoped object into an externally created instance, pass scoped objects across Fiber boundaries, or have a singleton factory return a scoped object resolved in a separately spawned Fiber. The host application remains responsible for references retained outside container resolution.
+
 ## Replacing definitions
 
-Duplicate IDs are rejected by default. Before bootstrap, callers may explicitly replace an unresolved definition with `replace()`. Replacing a resolved singleton or instance is rejected because existing references cannot be updated safely. `freeze()` prevents all further definition and alias changes; the kernel freezes the container after every provider has completed `register()` and before any provider `boot()` runs.
+Duplicate IDs are rejected by default. Before bootstrap, callers may explicitly replace an unresolved definition with `replace()`. Replacing a resolved singleton or instance is rejected because existing references cannot be updated safely. An instance supplied as the replacement is tracked for disposal when the container closes. `freeze()` prevents all further definition and alias changes; the kernel freezes the container after every provider has completed `register()` and before any provider `boot()` runs.
 
 ## Scope and concurrency
 

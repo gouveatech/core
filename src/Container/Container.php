@@ -6,6 +6,7 @@ namespace GouveaTech\Core\Container;
 
 use Fiber;
 use Psr\Container\ContainerInterface;
+use Psr\Container\NotFoundExceptionInterface;
 use ReflectionClass;
 use ReflectionIntersectionType;
 use ReflectionNamedType;
@@ -15,6 +16,7 @@ use Throwable;
 use WeakMap;
 use GouveaTech\Core\Exception\AliasCycleException;
 use GouveaTech\Core\Exception\AmbiguousDependencyException;
+use GouveaTech\Core\Exception\CaptiveDependencyException;
 use GouveaTech\Core\Exception\CircularDependencyException;
 use GouveaTech\Core\Exception\ConcurrentResolutionException;
 use GouveaTech\Core\Exception\ContainerException;
@@ -41,7 +43,7 @@ final class Container implements ContainerInterface
     /** @var array<string, mixed> */
     private array $singletons = [];
 
-    /** @var array<string, true> */
+    /** @var array<string, Fiber<mixed, mixed, mixed, mixed>|null> */
     private array $creatingSingletons = [];
 
     /** @var WeakMap<object, list<string>> */
@@ -141,6 +143,9 @@ final class Container implements ContainerInterface
         }
         $this->assertId($definition->id);
         $this->definitions[$definition->id] = $definition;
+        if ($definition->kind === 'instance') {
+            $this->singletons[$definition->id] = $definition->instance;
+        }
         return $this;
     }
 
@@ -171,6 +176,16 @@ final class Container implements ContainerInterface
             throw new ContainerException('The container has been closed.');
         }
         return $this->scopes->run($type, $operation, $label);
+    }
+
+    /**
+     * Close every execution scope owned by a suspended Fiber without relying on its destruction.
+     * The Fiber is not terminated; its caller must not resume work that expects an active scope.
+     */
+    /** @param Fiber<mixed, mixed, mixed, mixed> $fiber */
+    public function closeFiberScopes(Fiber $fiber): void
+    {
+        $this->scopes->closeFiberScopes($fiber);
     }
 
     public function currentScope(): ?ExecutionScope
@@ -277,37 +292,45 @@ final class Container implements ContainerInterface
             if ($scope === null) {
                 throw new ScopeNotActiveException("The scoped entry '{$id}' requires an active execution scope.");
             }
+            $this->assertScopedResolutionAllowed($id);
             if ($scope->has($id)) {
                 return $scope->get($id);
             }
         }
 
-        if ($definition->lifetime === Lifetime::SINGLETON) {
-            if (isset($this->creatingSingletons[$id])) {
-                throw new ConcurrentResolutionException("The singleton entry '{$id}' is already being created in another Fiber.");
-            }
-            $this->creatingSingletons[$id] = true;
-        }
-
         try {
-            $instance = $this->withResolution($id, function () use ($definition): mixed {
-                if ($definition->kind === 'factory') {
-                    if ($definition->factory === null) {
-                        throw new InvalidDefinitionException("The factory for '{$definition->id}' is missing.");
+            $instance = $this->withResolution($id, function () use ($definition, $id): mixed {
+                $buildingSingleton = $definition->lifetime === Lifetime::SINGLETON;
+                if ($buildingSingleton) {
+                    if (array_key_exists($id, $this->creatingSingletons)) {
+                        throw new ConcurrentResolutionException("The singleton entry '{$id}' is already being created in another Fiber.");
                     }
-                    return ($definition->factory)($this, $definition->parameters);
+                    $this->creatingSingletons[$id] = Fiber::getCurrent();
                 }
-                if ($definition->kind === 'class' && $definition->className !== null) {
-                    return $this->instantiateClass($definition->className, $definition->parameters);
+
+                try {
+                    if ($definition->kind === 'factory') {
+                        if ($definition->factory === null) {
+                            throw new InvalidDefinitionException("The factory for '{$definition->id}' is missing.");
+                        }
+                        return ($definition->factory)($this, $definition->parameters);
+                    }
+                    if ($definition->kind === 'class' && $definition->className !== null) {
+                        return $this->instantiateClass($definition->className, $definition->parameters);
+                    }
+                    throw new InvalidDefinitionException("The entry '{$definition->id}' has an invalid definition.");
+                } finally {
+                    if ($buildingSingleton) {
+                        unset($this->creatingSingletons[$id]);
+                    }
                 }
-                throw new InvalidDefinitionException("The entry '{$definition->id}' has an invalid definition.");
             });
+        } catch (NotFoundExceptionInterface $failure) {
+            throw new ContainerException("The registered entry '{$id}' failed while resolving a dependency.", 0, $failure);
         } catch (ContainerException $failure) {
             throw $failure;
         } catch (Throwable $failure) {
             throw new ContainerException("Failed to resolve entry '{$id}'.", 0, $failure);
-        } finally {
-            unset($this->creatingSingletons[$id]);
         }
 
         if ($definition->lifetime === Lifetime::SINGLETON) {
@@ -388,9 +411,15 @@ final class Container implements ContainerInterface
                 return [$this->get($className)];
             }
             if (interface_exists($className)) {
+                if ($parameter->isDefaultValueAvailable()) {
+                    return [$parameter->getDefaultValue()];
+                }
                 throw new UnboundInterfaceException("No implementation is registered for '{$className}'.");
             }
             if (class_exists($className)) {
+                if (!(new ReflectionClass($className))->isInstantiable() && $parameter->isDefaultValueAvailable()) {
+                    return [$parameter->getDefaultValue()];
+                }
                 return [$this->instantiateClass($className, [])];
             }
         } elseif ($type instanceof ReflectionUnionType) {
@@ -398,7 +427,7 @@ final class Container implements ContainerInterface
             foreach ($type->getTypes() as $candidate) {
                 if ($candidate instanceof ReflectionNamedType && !$candidate->isBuiltin()) {
                     $className = $candidate->getName();
-                    if ($this->has($className) || (class_exists($className) && !(new ReflectionClass($className))->isAbstract())) {
+                    if ($this->has($className) || (class_exists($className) && (new ReflectionClass($className))->isInstantiable())) {
                         $candidates[] = $className;
                     }
                 }
@@ -415,6 +444,9 @@ final class Container implements ContainerInterface
                 return [$this->instantiateClass($candidate, [])];
             }
         } elseif ($type instanceof ReflectionIntersectionType) {
+            if ($parameter->isDefaultValueAvailable()) {
+                return [$parameter->getDefaultValue()];
+            }
             throw new AmbiguousDependencyException("The intersection parameter '{$name}' needs an explicit value or binding.");
         }
 
@@ -440,6 +472,23 @@ final class Container implements ContainerInterface
         } finally {
             array_pop($stack);
             $this->setResolutionStack($stack);
+        }
+    }
+
+    private function assertScopedResolutionAllowed(string $scopedId): void
+    {
+        $currentFiber = Fiber::getCurrent();
+        $buildingSingletons = [];
+        foreach ($this->creatingSingletons as $id => $ownerFiber) {
+            if ($ownerFiber === $currentFiber) {
+                $buildingSingletons[] = $id;
+            }
+        }
+        if ($buildingSingletons !== []) {
+            throw new CaptiveDependencyException(
+                "The scoped entry '{$scopedId}' cannot be resolved while singleton(s) "
+                . implode(', ', $buildingSingletons) . ' are being constructed in this Fiber.',
+            );
         }
     }
 
