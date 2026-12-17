@@ -1,14 +1,24 @@
 # Changelog
 
-Changes to this project are recorded here.
+Notable changes to GouveaTech Core are recorded here.
 
-## [0.1.0] - Unreleased candidate
+## 0.1.0 - 2026-12-17
 
-- Add the PSR-11 dependency container with explicit registration, autowiring, aliases, factories, and transient, singleton, and scoped lifetimes.
-- Add typed hierarchical configuration, trusted PHP and JSON loading, environment overlays, strict environment conversions, and secret-safe runtime state.
-- Add application bootstrap, ordered service-provider phases, module dependency validation, and deterministic shutdown.
-- Add Fiber-local work-unit scopes and cleanup callbacks for persistent processes.
-- Add an independent CLI consumer for the GouveaTech Validator, Money, Multitenant, and QR Code packages.
-- Add Linux and Windows CI for PHP 8.1 through 8.5.
+The first public release of the GouveaTech PHP Framework application kernel.
 
-The `v0.1.0` tag and release are gated on the independent review described in `docs/mission/GT-FRAMEWORK-001.md`.
+- Add a PSR-11 dependency container with explicit registration, constructor autowiring, aliases, factories, and transient, singleton, and scoped lifetimes.
+- Add typed hierarchical configuration, trusted PHP and JSON sources, environment overlays, strict environment conversions, and secret-safe runtime state.
+- Add application bootstrap, ordered service-provider phases, module dependency and version-constraint validation, and deterministic shutdown.
+- Add Fiber-local work-unit scopes and cleanup callbacks for request, command, job, and persistent-worker lifecycles.
+- Add a runnable CLI integration example for GouveaTech Validator, Money, Multitenant, and QR Code.
+- Validate package metadata, lint, unit tests, PHPStan, and Composer advisories in Linux and Windows CI across PHP 8.1 through 8.5.
+
+### Known limitations and future improvements
+
+Core does not provide authentication, authorization, tenant isolation, package discovery or downloading, Fiber scheduling, or `.env` loading. See the README and linked contract documents for behavior and operational limits.
+
+The following non-blocking SemVer handling improvements remain future work and are not implemented in this release:
+
+- Reject or explicitly handle versions outside SemVer in direct version matching.
+- Anchor module version validation strictly at the end of the input.
+- Accept `+build` metadata on a lower-bound version constraint.
