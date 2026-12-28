@@ -2,6 +2,11 @@
 
 Notable changes to GouveaTech Core are recorded here.
 
+## 0.2.2 - 2026-12-28
+
+- `LICENSE` now names this release among the versions it applies to. The license terms are unchanged.
+- PHP code, APIs and behavior are unchanged.
+
 ## 0.2.1 - 2026-12-28
 
 - Correct English and Portuguese README installation guidance to select the source-available 0.2 series.
