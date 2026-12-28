@@ -2,6 +2,11 @@
 
 Notable changes to GouveaTech Core are recorded here.
 
+## 0.2.0 - 2026-12-27
+
+- Apply the approved GouveaTech source-available license terms. The published v0.1.0 release remains under MIT.
+- No PHP API or runtime requirements changed.
+
 ## 0.1.0 - 2026-12-17
 
 The first public release of the GouveaTech PHP Framework application kernel.

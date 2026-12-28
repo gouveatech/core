@@ -1,7 +1,7 @@
 # GouveaTech Core
 
 [![CI](https://github.com/gouveatech/core/actions/workflows/ci.yml/badge.svg)](https://github.com/gouveatech/core/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: source-available](https://img.shields.io/badge/license-source--available-orange.svg)](LICENSE)
 
 The modular application kernel of the GouveaTech PHP Framework. Core provides a PSR-11 dependency container, typed configuration, explicit service-provider and module registration, and application lifecycle orchestration.
 
@@ -12,7 +12,7 @@ The modular application kernel of the GouveaTech PHP Framework. Core provides a 
 - PHP 8.1 through 8.5.
 - Composer 2.
 - Runtime dependency: `psr/container` 2.x.
-- License: MIT.
+- License: source-available; see [LICENSE](LICENSE).
 
 ## Installation
 
@@ -132,4 +132,4 @@ Read the [Security Policy](SECURITY.md) and [Threat Model](docs/THREAT-MODEL.md)
 
 ## License
 
-GouveaTech Core is available under the [MIT License](LICENSE).
+Version `0.2.0` is source-available under the MIT License, Commons Clause 1.0 and GouveaTech Commercial Integration and Attribution Addendum 1.0. It permits free use, study, modification, redistribution and integration into commercial software and paid SaaS products with substantial independent functionality, including where Core contributes substantially to product value. Selling or hosting Core itself, or a substantially equivalent renamed or mechanically modified package, remains restricted. Preserve original notices and identify authorship accurately. The published `v0.1.0` release remains under its original MIT terms. This is not an OSI-approved Open Source license. See [LICENSE](LICENSE).

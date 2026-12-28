@@ -106,4 +106,4 @@ Leia [Security Policy](SECURITY.md) e [Threat Model](docs/THREAT-MODEL.md). O GT
 
 ## Licença
 
-MIT. Consulte [LICENSE](LICENSE).
+O release `0.2.0` é source-available sob a licença MIT, a Commons Clause 1.0 e o adendo GouveaTech de integração comercial e atribuição 1.0. Permite uso, estudo, modificação, redistribuição gratuita e integração em software comercial e SaaS pago com funcionalidade independente substancial, inclusive quando o Core contribui substancialmente para o valor do produto. Continua restrita a venda ou hospedagem do próprio Core ou de pacote renomeado ou alterado superficialmente que seja essencialmente equivalente. Preserve os avisos originais e identifique corretamente a autoria. O release `v0.1.0` publicado continua sob os termos MIT originais. Esta não é uma licença Open Source aprovada pela OSI. Consulte [LICENSE](LICENSE).
