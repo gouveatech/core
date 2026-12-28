@@ -2,6 +2,10 @@
 
 Notable changes to GouveaTech Core are recorded here.
 
+## 0.2.1 - 2026-12-28
+
+- Correct English and Portuguese README installation guidance to select the source-available 0.2 series.
+
 ## 0.2.0 - 2026-12-27
 
 - Apply the approved GouveaTech source-available license terms. The published v0.1.0 release remains under MIT.

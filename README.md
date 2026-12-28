@@ -17,7 +17,7 @@ The modular application kernel of the GouveaTech PHP Framework. Core provides a 
 ## Installation
 
 ```sh
-composer require gouveatech/core:0.1.0
+composer require gouveatech/core:^0.2
 ```
 
 ## Start an application

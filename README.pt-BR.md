@@ -2,7 +2,7 @@
 
 O núcleo modular de aplicações do GouveaTech PHP Framework. O GT Core oferece injeção de dependências, configuração, service providers, gerenciamento de módulos e orquestração do ciclo de vida.
 
-> **Estado da versão:** o candidato de implementação `0.1.0` aguarda revisão independente antes de receber tag ou release.
+> **Estado da versão:** a série source-available `0.2.x` está disponível pelo Packagist. O release `0.1.0` permanece sob seus termos MIT originais.
 
 ## Requisitos
 
@@ -17,7 +17,7 @@ O pacote mantém compatibilidade com PHP 8.1 para implantações existentes. O P
 Depois da publicação do pacote no Packagist:
 
 ```sh
-composer require gouveatech/core
+composer require gouveatech/core:^0.2
 ```
 
 ## Inicialização
