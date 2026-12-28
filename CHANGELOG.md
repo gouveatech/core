@@ -2,6 +2,11 @@
 
 Notable changes to GouveaTech Core are recorded here.
 
+## 0.2.3 - 2026-12-28
+
+- Copyright notice corrected to the rights holder: Angelo Gouvêa Alves da Silva. License terms are unchanged.
+- PHP code, APIs and behavior are unchanged.
+
 ## 0.2.2 - 2026-12-28
 
 - `LICENSE` now names this release among the versions it applies to. The license terms are unchanged.
